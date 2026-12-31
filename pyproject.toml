@@ -7,17 +7,17 @@ name = "metax"
 version = "0.2.0"
 requires-python = ">=3.11"
 dependencies = [
-    "typer>=0.12,<1",
-    "pydantic>=2.7,<3",
-    "pypdf>=6.21.4,<7",
-    "Pillow>=12,<14",
-    "defusedxml>=0.7,<1",
-    "python-magic>=0.4.27,<1; sys_platform != 'win32'",
+    "typer==0.35.0",
+    "pydantic==2.14.4",
+    "pypdf==6.21.4",
+    "Pillow==13.0.0",
+    "defusedxml==0.7.1",
+    "python-magic==0.4.27; sys_platform != 'win32'",
     "python-magic-bin==0.4.14; sys_platform == 'win32'",
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8,<10", "ruff>=0.9,<1", "mypy>=1.14,<3"]
+dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0"]
 
 [project.scripts]
 metax = "metax.cli:app"
