@@ -52,3 +52,25 @@ The parser result is capped at 1 MiB. ZIP limits check the declared archive size
 ## Dependency licenses
 
 Typer and Pydantic are MIT-licensed. python-magic and the bundled Windows libmagic distribution use BSD-style licenses. pypdf (BSD-3-Clause) reads native PDF metadata. Pillow (MIT-CMU) checks image formats and reads EXIF. defusedxml (PSFL) rejects unsafe Office XML constructs. pytest, Ruff, and mypy are MIT-licensed development tools.
+
+## Project documentation
+
+- [Product requirements](PRD.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [Scan workflow](docs/WORKFLOW.md)
+- [Runbook](docs/RUNBOOK.md)
+- [Changelog](CHANGELOG.md)
+
+## Workflow and demo
+
+![Scan workflow](docs/media/workflow.png)
+
+[Watch a scan of a synthetic sample](docs/media/demo.mp4).
+
+## License
+
+MIT. See [LICENSE.md](LICENSE.md).
+
+## Maintainer
+
+Muhammad Afzal ([mafzalkalwardev](https://github.com/mafzalkalwardev)).
