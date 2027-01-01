@@ -10,10 +10,6 @@ from pydantic import BaseModel
 
 from metax.extractor import Extractor
 from metax.extractors import RejectedInput
-from metax.extractors.image import ImageExtractor
-from metax.extractors.office import OfficeExtractor
-from metax.extractors.pdf import PdfExtractor
-from metax.extractors.text import EmailExtractor, TextExtractor
 from metax.models import Config, RawResult
 
 MAX_RESULT_BYTES = 1024 * 1024
@@ -27,18 +23,31 @@ class WorkerRequest(BaseModel):
     config: Config
 
 
+class WorkerResponse(BaseModel):
+    extraction: RawResult
+    ocr_pages: list[int]
+
+
 def select_extractor(mime_type: str, suffix: str) -> Extractor | None:
-    for extractor in (
-        PdfExtractor(),
-        ImageExtractor(),
-        OfficeExtractor(),
-        EmailExtractor(),
-    ):
-        if mime_type in extractor.mime_types:
-            return extractor
-    if mime_type in ZIP_TYPES:
+    if mime_type == "application/pdf":
+        from metax.extractors.pdf import PdfExtractor
+
+        return PdfExtractor()
+    if mime_type in {"image/jpeg", "image/png", "image/tiff", "image/webp"}:
+        from metax.extractors.image import ImageExtractor
+
+        return ImageExtractor()
+    from metax.extractors.office import CONTENT_TYPES
+
+    if mime_type in ZIP_TYPES or mime_type in CONTENT_TYPES.values():
+        from metax.extractors.office import OfficeExtractor
+
         return OfficeExtractor()
-    if mime_type == "text/plain" and suffix == ".eml":
+    from metax.extractors.text import EmailExtractor, TextExtractor
+
+    if mime_type == "message/rfc822" or (
+        mime_type == "text/plain" and suffix == ".eml"
+    ):
         return EmailExtractor()
     if mime_type == "text/plain" and suffix in {".json", ".csv"}:
         return TextExtractor({".json": "application/json", ".csv": "text/csv"}[suffix])
@@ -70,13 +79,14 @@ def snapshot(request: WorkerRequest, destination: Path) -> None:
         raise RejectedInput("Input changed between inventory and extraction")
 
 
-def run(request: WorkerRequest, directory: Path) -> RawResult:
+def run(request: WorkerRequest, directory: Path) -> WorkerResponse:
     extractor = select_extractor(request.mime_type, request.path.suffix.lower())
     if extractor is None:
         raise ValueError("No extractor selected")
     result = RawResult(
         extractor_name=extractor.name, extractor_version=extractor.version
     )
+    pages: list[int] = []
     try:
         copy = directory / "input"
         snapshot(request, copy)
@@ -101,7 +111,33 @@ def run(request: WorkerRequest, directory: Path) -> RawResult:
             extractor_version=extractor.version,
             errors=[f"Input could not be parsed ({type(exc).__name__})"],
         )
-    return result
+    if not result.errors:
+        native_fields = len(result.fields)
+        try:
+            from metax.content import detect_content
+
+            detect_content(copy, request.mime_type, request.config, result)
+        except Exception as exc:  # noqa: BLE001 - preserve native results on content errors
+            result.warnings.append(f"Content detection failed ({type(exc).__name__})")
+        if len(result.model_dump_json().encode("utf-8")) > MAX_RESULT_BYTES:
+            del result.fields[native_fields:]
+            result.warnings.append(
+                "Detected fields exceed the worker result size limit"
+            )
+        try:
+            if request.config.ocr == "off" or not (
+                request.mime_type.startswith("image/")
+                or request.mime_type == "application/pdf"
+            ):
+                return WorkerResponse(extraction=result, ocr_pages=pages)
+            from metax.ocr_render import prepare_ocr
+
+            pages = prepare_ocr(
+                copy, directory, request.mime_type, request.config, result
+            )
+        except Exception as exc:  # noqa: BLE001 - keep native fields on OCR preparation failure
+            result.warnings.append(f"OCR preparation failed ({type(exc).__name__})")
+    return WorkerResponse(extraction=result, ocr_pages=pages)
 
 
 def main() -> None:

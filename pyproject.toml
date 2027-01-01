@@ -4,12 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "metax"
-version = "0.2.0"
+version = "0.6.0"
 requires-python = ">=3.11"
 dependencies = [
+    "Jinja2==3.1.6",
     "typer==0.35.0",
     "pydantic==2.14.4",
     "pypdf==6.21.4",
+    "pypdfium2==5.16.1",
+    "pytesseract==0.3.13",
     "Pillow==13.0.0",
     "defusedxml==0.7.1",
     "python-magic==0.4.27; sys_platform != 'win32'",
@@ -17,10 +20,13 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0"]
+dev = ["pytest==9.2.0", "ruff==0.17.8", "mypy==2.5.0", "coverage==7.18.1", "psutil==7.2.2"]
 
 [project.scripts]
 metax = "metax.cli:app"
+
+[tool.setuptools.package-data]
+metax = ["templates/*.html"]
 
 [tool.ruff]
 target-version = "py311"
@@ -29,5 +35,8 @@ target-version = "py311"
 strict = true
 
 [[tool.mypy.overrides]]
-module = ["magic", "defusedxml.*"]
+module = ["magic", "defusedxml.*", "pypdfium2.*", "pytesseract.*"]
 ignore_missing_imports = true
+
+[tool.coverage.run]
+source = ["metax"]

@@ -16,7 +16,7 @@ from typer.testing import CliRunner
 
 from metax import runner
 from metax.cli import app
-from metax.models import Config, FileResult, Status
+from metax.models import Config, FileResult, OcrMode, Status
 from metax.scanner import inspect_file
 from metax.worker import WorkerRequest, run
 
@@ -66,7 +66,7 @@ def inspect(
     path: Path, mime_type: str | None = None, config: Config | None = None
 ) -> FileResult:
     if mime_type is None:
-        settings = config or Config()
+        settings = config or Config(ocr=OcrMode.OFF)
         result = inspect_file(path, settings, magic.Magic(mime=True))
         runner.extract_file(result, settings)
         return result
@@ -78,7 +78,7 @@ def inspect(
         sha256=hashlib.sha256(path.read_bytes()).hexdigest(),
         status=Status.OK,
     )
-    runner.extract_file(result, config or Config())
+    runner.extract_file(result, config or Config(ocr=OcrMode.OFF))
     return result
 
 
@@ -97,7 +97,9 @@ def test_scan_extracts_and_persists_mixed_native_fields(tmp_path: Path) -> None:
     make_pdf(tmp_path / "encrypted.pdf", encrypted=True)
     db = tmp_path / "results.sqlite3"
 
-    result = CliRunner().invoke(app, ["scan", str(tmp_path), "--db", str(db)])
+    result = CliRunner().invoke(
+        app, ["scan", str(tmp_path), "--db", str(db), "--ocr", "off"]
+    )
     assert result.exit_code == 0, result.output
     assert result.output.strip() == "ok=6 partial=0 failed=1 unsupported=0"
     assert "nobody@example.test" not in result.output
@@ -155,7 +157,7 @@ def test_image_headers(tmp_path: Path, format_name: str, mime: str) -> None:
         "width": 20,
         "height": 10,
     }
-    limited = inspect(path, mime, Config(max_image_pixels=199))
+    limited = inspect(path, mime, Config(max_image_pixels=199, ocr=OcrMode.OFF))
     assert limited.errors == ["Image exceeds pixel limit"]
 
 
@@ -234,7 +236,7 @@ def test_changed_input_digest_is_rejected(tmp_path: Path) -> None:
     request = WorkerRequest(
         path=source, sha256="0" * 64, mime_type="text/plain", config=Config()
     )
-    assert run(request, tmp_path).errors == [
+    assert run(request, tmp_path).extraction.errors == [
         "Input changed between inventory and extraction"
     ]
 

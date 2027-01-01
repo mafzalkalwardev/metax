@@ -2,6 +2,7 @@ import sqlite3
 from pathlib import Path
 
 from metax.models import FileResult
+from metax.review import CORRECTIONS_SCHEMA
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -9,6 +10,10 @@ CREATE TABLE IF NOT EXISTS runs (
     started_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     finished_at TEXT,
     config_json TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS results (
+    cache_key TEXT PRIMARY KEY,
+    observation_json TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS files (
     id INTEGER PRIMARY KEY,
@@ -26,7 +31,7 @@ def open_db(path: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(path)
     try:
         connection.execute("PRAGMA foreign_keys = ON")
-        connection.executescript(SCHEMA)
+        connection.executescript(SCHEMA + CORRECTIONS_SCHEMA)
     except Exception:
         connection.close()
         raise
@@ -42,8 +47,19 @@ def start_run(connection: sqlite3.Connection, config_json: str) -> int:
         return int(row[0])
 
 
-def store(connection: sqlite3.Connection, run_id: int, result: FileResult) -> None:
+def store(
+    connection: sqlite3.Connection,
+    run_id: int,
+    result: FileResult,
+    *,
+    cache_key: str | None = None,
+) -> None:
     with connection:
+        if cache_key is not None and result.status == "ok" and not result.reused:
+            connection.execute(
+                "INSERT OR REPLACE INTO results VALUES (?, ?)",
+                (cache_key, result.model_dump_json()),
+            )
         connection.execute(
             """
             INSERT INTO files (path, run_id, status, sha256, mime_type, observation_json)

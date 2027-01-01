@@ -19,4 +19,4 @@ Reviewers need a consistent way to identify documents and inspect their original
 
 ## Remaining product work
 
-The source design is PROJECT.md. Its subsequent phases cover OCR, field quality, review and export, and hardening. The target batch size of about 100,000 files remains unverified. Hosting a web interface is outside version 1. The CLI requires no paid service or account.
+The source design is PROJECT.md. Phase 3 adds local English OCR for images and scanned PDF pages. Phase 5 adds offline review, export, and corrections. Phase 6 adds restart, retry, bounded parallel scans, and benchmarking. The target batch size of about 100,000 files remains unverified. Hosting a web interface is outside version 1. The CLI requires no paid service or account.

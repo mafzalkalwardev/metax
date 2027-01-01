@@ -2,20 +2,32 @@
 
 import subprocess
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Semaphore
 from time import monotonic
 
 from pydantic import ValidationError
 
 from metax.models import Config, FileResult, RawResult, Status
+from metax.ocr import recognize
+from metax.patterns import detect
+from metax.quality import validate
 from metax.scanner import FORMATS
-from metax.worker import MAX_RESULT_BYTES, WorkerRequest, select_extractor
+from metax.worker import (
+    MAX_RESULT_BYTES,
+    WorkerRequest,
+    WorkerResponse,
+    select_extractor,
+)
 
 COMMAND = (sys.executable, "-I", "-m", "metax.worker")
 
 
-def extract_file(file: FileResult, config: Config) -> None:
+def extract_file(
+    file: FileResult, config: Config, *, ocr_slots: Semaphore | None = None
+) -> None:
     if file.sha256 is None or file.mime_type is None or file.status == Status.FAILED:
         return
     path = Path(file.path)
@@ -46,7 +58,16 @@ def extract_file(file: FileResult, config: Config) -> None:
                 if len(data) > MAX_RESULT_BYTES:
                     error = "Extractor result exceeds size limit"
                 else:
-                    file.extraction = RawResult.model_validate_json(data)
+                    response = WorkerResponse.model_validate_json(data)
+                    file.extraction = response.extraction
+                    if response.ocr_pages:
+                        with ocr_slots if ocr_slots is not None else nullcontext():
+                            recognize(
+                                Path(temporary),
+                                response.ocr_pages,
+                                config,
+                                file.extraction,
+                            )
     except subprocess.TimeoutExpired:
         # subprocess.run kills and waits for the child before raising.
         error = "Extractor exceeded worker timeout"
@@ -64,6 +85,13 @@ def extract_file(file: FileResult, config: Config) -> None:
     result = file.extraction
     if result is None:
         return
+    if not result.errors and (
+        selected.name != "office" or result.mime_type is not None
+    ):
+        for item in list(result.fields):
+            if item.field == "ocr_text" and isinstance(item.raw, str):
+                detect(item.raw, item.source, result, config, item.page_number)
+        validate(result)
     file.errors.extend(result.errors)
     file.warnings.extend(result.warnings)
     if result.errors:

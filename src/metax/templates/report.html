@@ -1,0 +1,72 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>metax review report</title>
+<style>
+body { margin: 2rem auto; padding: 0 1rem; max-width: 72rem; font: 1rem/1.5 system-ui, sans-serif; color: #172636; }
+article { border-top: 1px solid #b5c2ce; padding: 1rem 0; }
+h1, h2, h3, p { margin: 0 0 .65rem; }
+.path, td, code { overflow-wrap: anywhere; white-space: pre-wrap; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+th, td { padding: .45rem; border: 1px solid #b5c2ce; text-align: left; vertical-align: top; }
+th { background: #eef3f8; }
+details, ul { margin: .5rem 0 1rem; }
+</style>
+</head>
+<body>
+<h1>metax review report</h1>
+<p>Problem files appear first. Use the file ID with <code>metax correct</code> to record a correction against the same database.</p>
+{% for record in records %}
+{% set file = record.observation %}
+{% set extraction = file.extraction %}
+{% set active = record.corrections | selectattr("applies") | map(attribute="field") | list %}
+<article id="file-{{ record.file_id }}">
+<h2>#{{ record.file_id }} {{ file.filename }}</h2>
+<p><strong>{{ file.status }}</strong>{% if file.mime_type %} · {{ file.mime_type }}{% endif %}</p>
+<p class="path">{{ file.path }}</p>
+{% if file.errors or file.warnings %}
+<ul>
+{% for error in file.errors %}<li>Error: {{ error }}</li>{% endfor %}
+{% for warning in file.warnings %}<li>Warning: {{ warning }}</li>{% endfor %}
+</ul>
+{% endif %}
+{% if extraction and extraction.missing_fields %}
+<p>Missing from extraction: {{ extraction.missing_fields | reject("in", active) | join(", ") or "covered by corrections" }}</p>
+{% endif %}
+{% if record.corrections %}
+<h3>Manual corrections</h3>
+<table>
+<thead><tr><th scope="col">Field</th><th scope="col">Raw input</th><th scope="col">Value</th><th scope="col">Applies to current file</th></tr></thead>
+<tbody>
+{% for item in record.corrections %}
+<tr><td>{{ item.field }}</td><td>{{ item.raw }}</td><td>{{ item.value }}</td>
+<td>{% if item.applies %}Yes{% else %}No · different content hash{% endif %}<br>{{ item.updated_at }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+{% endif %}
+{% if extraction and extraction.fields %}
+<details>
+<summary>Extracted values ({{ extraction.fields | length }})</summary>
+<table>
+<thead><tr><th scope="col">Field</th><th scope="col">Raw</th><th scope="col">Normalized</th><th scope="col">Source</th></tr></thead>
+<tbody>
+{% for item in extraction.fields %}
+<tr><td>{{ item.field }}{% if item.field in active %} · corrected{% endif %}</td>
+<td>{{ "" if item.raw is none else item.raw }}</td>
+<td>{{ "" if item.value is none else item.value }}</td>
+<td>{{ item.source }}{% if item.page_number %} · page {{ item.page_number }}{% endif %}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</details>
+{% endif %}
+</article>
+{% else %}
+<p>No scanned files.</p>
+{% endfor %}
+</body>
+</html>
