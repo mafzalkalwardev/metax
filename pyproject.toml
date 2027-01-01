@@ -10,7 +10,7 @@ dependencies = [
     "Jinja2==3.1.6",
     "typer==0.35.0",
     "pydantic==2.14.4",
-    "pypdf==6.21.4",
+    "pypdf==7.4.2",
     "pypdfium2==5.16.1",
     "pytesseract==0.3.13",
     "Pillow==13.0.0",
