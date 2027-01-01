@@ -1,3 +1,5 @@
+<img src="docs/media/logo.png" alt="metax logo" width="128">
+
 # metax
 
 Local metadata extraction for Python 3.11+. Scan files and directories to record their SHA-256 fingerprints, detected content types, and native metadata in SQLite. The default destination is metax.sqlite3 in the current directory. Results and input snapshots stay on this machine. See PROJECT.md for the full design.
@@ -64,6 +66,8 @@ Typer and Pydantic are MIT-licensed. python-magic and the bundled Windows libmag
 ## Workflow and demo
 
 ![Scan workflow](docs/media/workflow.png)
+
+![SQLite result from a synthetic metax scan](docs/media/sample-scan.png)
 
 [Watch a scan of a synthetic sample](docs/media/demo.mp4).
 

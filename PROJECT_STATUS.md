@@ -14,7 +14,7 @@
 | Backend | Phase 2 complete |
 | Frontend | Skipped for CLI |
 | Review | Local test suite, lint, typing, and CLI checks |
-| Media | Workflow diagram and synthetic scan demo. Logo and web media skipped. |
+| Media | Logo, workflow diagram, synthetic scan still, and demo video. |
 | README | Install, scan, and limits documented |
 | Ship | GitHub prerelease |
 | Closeout | Issue closeout skipped because there are no launch issues. Graphify skipped because the CLI is absent. |
